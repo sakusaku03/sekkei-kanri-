@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>設計書 持出し・返却管理</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #eeede9;
+    --bg-success: #eaf3de; --bg-warning: #faeeda; --bg-danger: #fcebeb;
+    --text: #1a1a18; --text2: #6b6b68; --text3: #9b9b97;
+    --text-success: #3b6d11; --text-warning: #854f0b; --text-danger: #a32d2d;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --border-success: rgba(59,109,17,0.35); --border-danger: rgba(163,45,45,0.35);
+    --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #2a2a28; --bg3: #333330;
+      --bg-success: #173404; --bg-danger: #501313;
+      --text: #f0efe9; --text2: #a0a09c; --text3: #6e6e6a;
+      --text-success: #c0dd97; --text-danger: #f09595;
+      --border: rgba(255,255,255,0.12); --border2: rgba(255,255,255,0.22);
+      --border-success: rgba(192,221,151,0.35); --border-danger: rgba(240,149,149,0.35);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+  .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .page-title { font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .page-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px; }
+  label { font-size: 13px; color: var(--text2); display: block; margin-bottom: 5px; margin-top: 14px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; font-size: 16px; padding: 12px 14px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); }
+  input:focus { outline: 2px solid var(--text3); outline-offset: 1px; }
+  .btn { width: 100%; padding: 15px; border-radius: var(--radius); font-size: 16px; cursor: pointer; border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-weight: 600; margin-top: 16px; transition: opacity 0.15s; }
+  .btn:active { opacity: 0.7; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn-success { border-color: var(--border-success); color: var(--text-success); }
+  .big-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .big-btn { padding: 24px 12px; border-radius: var(--radius-lg); font-size: 16px; font-weight: 600; cursor: pointer; border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); text-align: center; line-height: 1.4; transition: opacity 0.15s; }
+  .big-btn:active { opacity: 0.7; }
+  .big-btn-sub { font-size: 12px; font-weight: 400; color: var(--text2); display: block; margin-top: 4px; }
+  .msg { font-size: 14px; padding: 13px; border-radius: var(--radius); margin-top: 12px; display: none; line-height: 1.6; white-space: pre-line; }
+  .msg-ok { background: var(--bg-success); color: var(--text-success); border: 0.5px solid var(--border-success); }
+  .msg-err { background: var(--bg-danger); color: var(--text-danger); border: 0.5px solid var(--border-danger); }
+  .back-btn { font-size: 14px; color: var(--text2); background: none; border: none; cursor: pointer; padding: 0; margin-bottom: 16px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-card { background: var(--bg2); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .stat-num { font-size: 28px; font-weight: 700; color: var(--text); }
+  .stat-lbl { font-size: 11px; color: var(--text2); margin-top: 3px; }
+  .tab-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  .tab-btn { padding: 11px; border-radius: var(--radius); font-size: 14px; cursor: pointer; border: 0.5px solid var(--border2); background: var(--bg); color: var(--text2); font-weight: 500; }
+  .tab-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .ledger-section { display: none; }
+  .ledger-section.active { display: block; }
+  table { width: 100%; font-size: 13px; border-collapse: collapse; table-layout: fixed; }
+  th { text-align: left; font-weight: 600; font-size: 11px; color: var(--text2); padding: 6px 4px; border-bottom: 0.5px solid var(--border); }
+  td { padding: 9px 4px; border-bottom: 0.5px solid var(--border); color: var(--text); word-break: break-all; font-size: 13px; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .overdue { color: var(--text-danger); font-size: 11px; }
+  .empty { font-size: 13px; color: var(--text2); padding: 24px 0; text-align: center; }
+  .info-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; gap: 8px; }
+  .info-row:last-child { border-bottom: none; }
+  .info-key { color: var(--text2); flex-shrink: 0; }
+  .info-val { color: var(--text); font-weight: 600; text-align: right; }
+  .loading { font-size: 13px; color: var(--text2); padding: 20px 0; text-align: center; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border2); border-top-color: var(--text2); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ホーム -->
+  <div id="s-home" class="screen active">
+    <p class="page-title" style="margin-bottom:2px">設計書管理</p>
+    <p class="page-sub">持出し・返却を記録します</p>
+    <div class="big-grid">
+      <button class="big-btn" onclick="goCheckout()">
+        持出し
+        <span class="big-btn-sub">設計書を借りる</span>
+      </button>
+      <button class="big-btn" onclick="goReturn()">
+        返却
+        <span class="big-btn-sub">設計書を戻す</span>
+      </button>
+    </div>
+    <button class="btn" onclick="goLedger()">台帳を見る</button>
+  </div>
+
+  <!-- 持出し -->
+  <div id="s-checkout" class="screen">
+    <button class="back-btn" onclick="goHome()">&#8592; 戻る</button>
+    <p class="page-title">持出し登録</p>
+    <p class="page-sub">必要事項を入力してください</p>
+    <div class="card">
+      <label>氏名</label>
+      <input type="text" id="co-name" placeholder="山田 太郎" autocomplete="name">
+      <label>設計書番号</label>
+      <input type="text" id="co-docid" placeholder="例：001" inputmode="numeric">
+      <label>持出し日</label>
+      <input type="date" id="co-dout">
+      <label>返却予定日</label>
+      <input type="date" id="co-dret">
+    </div>
+    <button class="btn btn-primary" id="co-submit" onclick="doCheckout()">持出し登録する</button>
+    <div class="msg msg-ok" id="co-ok"></div>
+    <div class="msg msg-err" id="co-err"></div>
+  </div>
+
+  <!-- 返却 -->
+  <div id="s-return" class="screen">
+    <button class="back-btn" onclick="goHome()">&#8592; 戻る</button>
+    <p class="page-title">返却登録</p>
+    <p class="page-sub">設計書番号を入力してください</p>
+    <div class="card">
+      <label>設計書番号</label>
+      <input type="text" id="ret-docid" placeholder="例：001" inputmode="numeric" oninput="lookupRet()">
+      <div id="ret-looking" style="display:none;margin-top:10px" class="loading"><span class="spinner"></span>検索中...</div>
+      <div id="ret-info" style="display:none; margin-top:14px; border-top:0.5px solid var(--border); padding-top:14px;">
+        <div class="info-row"><span class="info-key">氏名</span><span class="info-val" id="ri-name"></span></div>
+        <div class="info-row"><span class="info-key">設計書番号</span><span class="info-val" id="ri-id"></span></div>
+        <div class="info-row"><span class="info-key">持出し日</span><span class="info-val" id="ri-dout"></span></div>
+        <div class="info-row"><span class="info-key">返却予定日</span><span class="info-val" id="ri-dret"></span></div>
+        <label style="margin-top:16px">返却日</label>
+        <input type="date" id="ret-date">
+      </div>
+    </div>
+    <div class="msg msg-err" id="ret-nf" style="margin-top:0;margin-bottom:12px;"></div>
+    <button class="btn btn-success" id="ret-submit-btn" style="display:none" onclick="doReturn()">返却処理する</button>
+    <div class="msg msg-ok" id="ret-ok"></div>
+    <div class="msg msg-err" id="ret-err"></div>
+  </div>
+
+  <!-- 台帳 -->
+  <div id="s-ledger" class="screen">
+    <button class="back-btn" onclick="goHome()">&#8592; 戻る</button>
+    <p class="page-title">台帳</p>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="st-out">—</div><div class="stat-lbl">持出し中</div></div>
+      <div class="stat-card"><div class="stat-num" id="st-od">—</div><div class="stat-lbl">返却期限超過</div></div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('out')">持出し中</button>
+      <button class="tab-btn" onclick="switchTab('hist')">返却履歴</button>
+    </div>
+    <div id="tab-out" class="ledger-section active">
+      <div class="card" style="padding:12px"><div id="tbl-out"><div class="loading"><span class="spinner"></span>読み込み中...</div></div></div>
+    </div>
+    <div id="tab-hist" class="ledger-section">
+      <div class="card" style="padding:12px"><div id="tbl-hist"><div class="loading"><span class="spinner"></span>読み込み中...</div></div></div>
+    </div>
+    <button class="btn" onclick="loadLedger()">更新する</button>
+  </div>
+
+</div>
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxnxA3pJEjR0T2fk3fumFISnHu5eksrEsojrSE8FUW19gEcbVrLzNW9PWQmBSvC2rmu/exec';
+
+function today() { return new Date().toISOString().slice(0,10); }
+function daysLater(n) { const d = new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function show(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('s-'+id).classList.add('active'); }
+
+async function gasGet(params) {
+  const r = await fetch(GAS_URL + '?' + new URLSearchParams(params));
+  return r.json();
+}
+async function gasPost(data) {
+  const r = await fetch(GAS_URL, { method:'POST', body: JSON.stringify(data) });
+  return r.json();
+}
+
+function goHome() { show('home'); }
+
+function goCheckout() {
+  ['co-ok','co-err'].forEach(id => document.getElementById(id).style.display='none');
+  document.getElementById('co-name').value = '';
+  document.getElementById('co-docid').value = '';
+  document.getElementById('co-dout').value = today();
+  document.getElementById('co-dret').value = daysLater(7);
+  document.getElementById('co-submit').disabled = false;
+  document.getElementById('co-submit').textContent = '持出し登録する';
+  show('checkout');
+  setTimeout(()=>document.getElementById('co-name').focus(), 100);
+}
+
+function goReturn() {
+  ['ret-nf','ret-ok','ret-err'].forEach(id => document.getElementById(id).style.display='none');
+  document.getElementById('ret-docid').value = '';
+  document.getElementById('ret-info').style.display = 'none';
+  document.getElementById('ret-submit-btn').style.display = 'none';
+  document.getElementById('ret-looking').style.display = 'none';
+  document.getElementById('ret-date').value = today();
+  show('return');
+  setTimeout(()=>document.getElementById('ret-docid').focus(), 100);
+}
+
+function goLedger() { show('ledger'); loadLedger(); }
+
+async function doCheckout() {
+  const name = document.getElementById('co-name').value.trim();
+  const id   = document.getElementById('co-docid').value.trim();
+  const dout = document.getElementById('co-dout').value;
+  const dret = document.getElementById('co-dret').value;
+  const ok = document.getElementById('co-ok'), err = document.getElementById('co-err');
+  const btn = document.getElementById('co-submit');
+  ok.style.display='none'; err.style.display='none';
+  if (!name||!id||!dout) { err.textContent='氏名・設計書番号・持出し日は必須です'; err.style.display='block'; return; }
+  btn.disabled=true; btn.textContent='登録中...';
+  try {
+    const res = await gasPost({ action:'checkout', id, name, dout, dret });
+    if (res.error) { err.textContent=res.error; err.style.display='block'; }
+    else {
+      ok.textContent='登録しました\n'+id+'番　'+name+'　'+dout+' 持出し'; ok.style.display='block';
+      document.getElementById('co-name').value='';
+      document.getElementById('co-docid').value='';
+      document.getElementById('co-dout').value=today();
+      document.getElementById('co-dret').value=daysLater(7);
+    }
+  } catch(e) { err.textContent='通信エラーが発生しました。電波を確認してください。'; err.style.display='block'; }
+  btn.disabled=false; btn.textContent='持出し登録する';
+}
+
+let lookupTimer=null;
+function lookupRet() {
+  const id = document.getElementById('ret-docid').value.trim();
+  const inf=document.getElementById('ret-info'), nf=document.getElementById('ret-nf');
+  const sb=document.getElementById('ret-submit-btn'), lk=document.getElementById('ret-looking');
+  inf.style.display='none'; nf.style.display='none'; sb.style.display='none'; lk.style.display='none';
+  ['ret-ok','ret-err'].forEach(i=>document.getElementById(i).style.display='none');
+  if (!id) return;
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(async()=>{
+    lk.style.display='block';
+    try {
+      const rec = await gasGet({ action:'lookup', id });
+      lk.style.display='none';
+      if (!rec.found) { nf.textContent=id+'番の持出し記録が見つかりません'; nf.style.display='block'; return; }
+      document.getElementById('ri-name').textContent = rec.name;
+      document.getElementById('ri-id').textContent   = rec.id+'番';
+      document.getElementById('ri-dout').textContent = rec.dout;
+      document.getElementById('ri-dret').textContent = rec.dret||'—';
+      document.getElementById('ret-date').value = today();
+      inf.style.display='block'; sb.style.display='block';
+    } catch(e) { lk.style.display='none'; nf.textContent='通信エラーが発生しました。電波を確認してください。'; nf.style.display='block'; }
+  }, 600);
+}
+
+async function doReturn() {
+  const id  = document.getElementById('ret-docid').value.trim();
+  const rd  = document.getElementById('ret-date').value || today();
+  const ok  = document.getElementById('ret-ok'), err=document.getElementById('ret-err');
+  const btn = document.getElementById('ret-submit-btn');
+  ok.style.display='none'; err.style.display='none';
+  btn.disabled=true; btn.textContent='処理中...';
+  try {
+    const res = await gasPost({ action:'return', id, returned:rd });
+    if (res.error) { err.textContent=res.error; err.style.display='block'; }
+    else {
+      const name = document.getElementById('ri-name').textContent;
+      ok.textContent='返却しました\n'+id+'番　'+name+'　'+rd+' 返却'; ok.style.display='block';
+      document.getElementById('ret-docid').value='';
+      document.getElementById('ret-info').style.display='none';
+      btn.style.display='none';
+    }
+  } catch(e) { err.textContent='通信エラーが発生しました。電波を確認してください。'; err.style.display='block'; }
+  btn.disabled=false; btn.textContent='返却処理する';
+}
+
+async function loadLedger() {
+  ['tbl-out','tbl-hist'].forEach(id=>document.getElementById(id).innerHTML='<div class="loading"><span class="spinner"></span>読み込み中...</div>');
+  document.getElementById('st-out').textContent='—';
+  document.getElementById('st-od').textContent='—';
+  try {
+    const data = await gasGet({ action:'getAll' });
+    const td = today();
+    const checkouts = data.checkouts||[], history=data.history||[];
+    const od = checkouts.filter(c=>c.dret && String(c.dret)<td).length;
+    document.getElementById('st-out').textContent = checkouts.length;
+    document.getElementById('st-od').textContent  = od;
+    const outEl = document.getElementById('tbl-out');
+    if (checkouts.length===0) { outEl.innerHTML='<div class="empty">持出し中の設計書はありません</div>'; }
+    else {
+      outEl.innerHTML='<table><thead><tr><th style="width:46px">番号</th><th>氏名</th><th style="width:80px">返却予定</th></tr></thead><tbody>'+
+        checkouts.map(c=>{const over=c.dret&&String(c.dret)<td;return'<tr><td>'+c.id+'</td><td>'+c.name+'</td><td>'+(over?'<span class="overdue">'+c.dret+'<br>期限超過</span>':(c.dret||'—'))+'</td></tr>';}).join('')+
+        '</tbody></table>';
+    }
+    const histEl = document.getElementById('tbl-hist');
+    if (history.length===0) { histEl.innerHTML='<div class="empty">返却記録がありません</div>'; }
+    else {
+      histEl.innerHTML='<table><thead><tr><th style="width:46px">番号</th><th>氏名</th><th style="width:68px">返却日</th></tr></thead><tbody>'+
+        history.slice(0,50).map(c=>'<tr><td>'+c.id+'</td><td>'+c.name+'</td><td>'+c.returned+'</td></tr>').join('')+
+        '</tbody></table>'+(history.length>50?'<div style="font-size:11px;color:var(--text2);padding:6px 4px">直近50件表示</div>':'');
+    }
+  } catch(e) {
+    ['tbl-out','tbl-hist'].forEach(id=>document.getElementById(id).innerHTML='<div class="empty">読み込みに失敗しました</div>');
+  }
+}
+
+function switchTab(t) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(t==='out'&&i===0)||(t==='hist'&&i===1)));
+  document.getElementById('tab-out').classList.toggle('active',t==='out');
+  document.getElementById('tab-hist').classList.toggle('active',t==='hist');
+}
+</script>
+</body>
+</html>
